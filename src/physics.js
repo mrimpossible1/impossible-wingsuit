@@ -293,9 +293,17 @@ export class WingsuitPhysics {
       this.pitch += (targetPitch - this.pitch) * Math.min(1, safeDt * 6.0);
       this.pitchRate = (this.pitch - prevPitch) / safeDt;
 
-      // Crisp opening decel into intuitive ram-air flight envelope: 16.5 m/s cruise, 25.5 m/s W swoop, 4.8 m/s S/SPACE flare
+      // Staged 3-phase ram-air opening decel so pilot-chute extraction stays fluid, slider snivel slows smoothly,
+      // and full canopy bloom settles into 16.5 m/s cruise / 25.5 m/s W swoop / 4.8 m/s S/SPACE flare
       const targetChuteSpeed = 16.5 + this.diveActive * 9.0 - this.flareActive * 11.7;
-      const speedResp = this.chuteDeployT < 0.95 ? 3.2 : (this.flareActive > 0.15 ? 4.8 : 3.8);
+      let speedResp;
+      if (this.chuteDeployT < 0.34) {
+        speedResp = 0.65; // Stage 1: pilot chute + bridle extraction (minimal drag)
+      } else if (this.chuteDeployT < 0.68) {
+        speedResp = 2.6;  // Stage 2: line stretch & slider snivel decel
+      } else {
+        speedResp = this.flareActive > 0.15 ? 4.8 : 3.8; // Stage 3: pressurized canopy flight
+      }
       this.speed += (targetChuteSpeed - this.speed) * Math.min(1, safeDt * speedResp);
       this.airCushion += (0 - this.airCushion) * Math.min(1, safeDt * 5);
       this.isGrazing = false;
@@ -314,7 +322,7 @@ export class WingsuitPhysics {
 
       // Gentle ram-air sink: -5.2 m/s cruise, -9.8 m/s W front-riser swoop, -1.6 m/s S/SPACE flare touchdown!
       const targetSinkY = -5.2 - this.diveActive * 4.6 + this.flareActive * 3.6;
-      const sinkResp = this.chuteDeployT < 0.95 ? 3.6 : 6.4;
+      const sinkResp = this.chuteDeployT < 0.34 ? 1.4 : (this.chuteDeployT < 0.68 ? 3.4 : 6.4);
       const sinkY = THREE.MathUtils.lerp(this.velocity.y, targetSinkY, Math.min(1, safeDt * sinkResp));
 
       this.velocity.set(

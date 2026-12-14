@@ -127,8 +127,79 @@ scene.add(flyer.leftTrail.mesh);
 scene.add(flyer.rightTrail.mesh);
 camera.add(flyer.goproRig);
 
+function warmupChuteTextures() {
+  if (!renderer || !flyer || typeof flyer.getWarmupTextures !== 'function') return;
+  try {
+    const textures = flyer.getWarmupTextures();
+    for (let i = 0; i < textures.length; i++) {
+      if (textures[i]) renderer.initTexture(textures[i]);
+    }
+  } catch (err) {
+    console.warn('[Wingsuit] GPU texture warmup skipped:', err);
+  }
+}
+
+let _didFrame1ChuteWarmup = false;
+function renderWithFrame1ChuteWarmup() {
+  if (_didFrame1ChuteWarmup) {
+    renderer.render(scene, camera);
+    return;
+  }
+  _didFrame1ChuteWarmup = true;
+  warmupChuteTextures();
+
+  // Temporarily reveal all deferred chute, pilot-chute, toggle, brake-line, dynamic-wing, reticle & ghost meshes
+  // at sub-pixel scale (0.0001) during Frame 1's live render so BOTH main-pass AND shadow-map WebGL programs
+  // compile and link in the exact real canvas pipeline with ZERO visual flash and ZERO cold chute-pull freeze!
+  const targets = [
+    flyer.chuteGroup,
+    flyer.pilotChuteRig,
+    flyer.leftToggle,
+    flyer.rightToggle,
+    flyer.brakeLines,
+    flyer.dynLeftWing,
+    flyer.dynRightWing,
+    flyer.dynTailWing,
+    typeof landingReticle !== 'undefined' ? landingReticle : null,
+    typeof ghostMesh !== 'undefined' ? ghostMesh : null,
+  ].filter(Boolean);
+
+  const savedVis = targets.map((o) => o.visible);
+  const savedScales = targets.map((o) => o.scale.clone());
+  const savedReticlePos = typeof landingReticle !== 'undefined' ? landingReticle.position.clone() : null;
+  const savedGhostPos = typeof ghostMesh !== 'undefined' ? ghostMesh.position.clone() : null;
+  const savedFrustum = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    const obj = targets[i];
+    obj.visible = true;
+    obj.scale.setScalar(0.0001);
+    obj.traverse((child) => {
+      if (child.isMesh || child.isLine || child.isLineSegments) {
+        savedFrustum.push([child, child.frustumCulled]);
+        child.frustumCulled = false;
+      }
+    });
+  }
+  if (typeof landingReticle !== 'undefined') landingReticle.position.copy(flyer.root.position);
+  if (typeof ghostMesh !== 'undefined') ghostMesh.position.copy(flyer.root.position);
+
+  renderer.render(scene, camera);
+
+  for (let i = 0; i < targets.length; i++) {
+    targets[i].visible = savedVis[i];
+    targets[i].scale.copy(savedScales[i]);
+  }
+  if (typeof landingReticle !== 'undefined' && savedReticlePos) landingReticle.position.copy(savedReticlePos);
+  if (typeof ghostMesh !== 'undefined' && savedGhostPos) ghostMesh.position.copy(savedGhostPos);
+  for (let i = 0; i < savedFrustum.length; i++) {
+    savedFrustum[i][0].frustumCulled = savedFrustum[i][1];
+  }
+}
+
 logoImg.onload = () => {
   flyer.refreshLogoTextures(logoImg);
+  warmupChuteTextures();
 };
 
 const ghostMesh = createGhostFlyer();
@@ -466,10 +537,18 @@ function stepChaseDrone(dt, timeSec) {
 
   // Juicy JohnnyFPV quadcopter S-turn whip inertia (posK=46/zeta=0.82, rollK=30/zeta=0.84, lookK=108 razor-locked!)
   const exitSoft = THREE.MathUtils.clamp(launchExitCamT / 0.8, 0.45, 1.0);
-  const posK = THREE.MathUtils.lerp(46 + physics.tuck * 22 + speedNorm * 10, 24, droneChuteBlend) * exitSoft;
-  const posC = 2 * Math.sqrt(posK) * 0.82;
+  const inChuteDeploy = physics.chuteOpen && physics.chuteDeployT < 0.75;
+  const chutePosK = inChuteDeploy ? 44 : 26;
+  const posK = THREE.MathUtils.lerp(46 + physics.tuck * 22 + speedNorm * 10, chutePosK, droneChuteBlend) * exitSoft;
+  const posDamp = inChuteDeploy ? 0.96 : 0.82;
+  const posC = 2 * Math.sqrt(posK) * posDamp;
 
-  const lookK = THREE.MathUtils.lerp(108, 42, droneChuteBlend);
+  // Match drone airspeed during canopy opening decel so drone pulls back monotonically instead of lunging into the jumper
+  if (inChuteDeploy) {
+    droneVel.lerp(physics.velocity, Math.min(1, safeDt * 8.5));
+  }
+
+  const lookK = THREE.MathUtils.lerp(108, 46, droneChuteBlend);
   const lookC = 2 * Math.sqrt(lookK) * 0.95;
 
   const rollK = 30;
@@ -1220,6 +1299,7 @@ baseTrickMode = new BaseTrickMode({
 
 // Initialize default course (Lauterbrunnen or URL challenged course)
 loadCourse(currentCourseId, false);
+warmupChuteTextures();
 
 // Main 60 FPS Loop
 let lastNow = performance.now();
@@ -1428,6 +1508,21 @@ function animate(now) {
     if (ringBoostTimer > 0) ringBoostTimer = Math.max(0, ringBoostTimer - dt);
 
     physics.step(dt, input, currentCourse, archBounds, ringBoostTimer > 0 ? 1 : 0);
+
+    // Auto-deploy IMPOSSIBLE® Parachute Canopy strictly AFTER clearing the 8th & final ring (runs BEFORE flyer.update so zero 1-frame desync!)
+    const distToFinish = physics.position.z - (-currentCourse.courseLength);
+    const lastRing = courseRings[courseRings.length - 1];
+    const pastLastRing = lastRing
+      ? physics.position.z < lastRing.position.z - 14
+      : distToFinish < 110;
+    if (pastLastRing && !physics.chuteOpen) {
+      if (physics.deployChute()) {
+        if (sound.playPilotChutePop) sound.playPilotChutePop();
+        else sound.playChuteOpen();
+        showToast(`CLOCK LOCKED ${formatTime(runTime)} · STEER ONTO BULLSEYE!`);
+      }
+    }
+
     flyer.update(dt, physics, totalTime, isFirstPerson);
 
     // Handle Cliff-Edge Leap & Press [SPACE] to Open Wings Stabilization events
@@ -1477,8 +1572,9 @@ function animate(now) {
     // Record ghost run
     ghostRecorder.record(dt, physics.position, physics.yaw, physics.pitch, physics.roll);
 
-    // Update translucent live Ghost Flyer
-    if (activeGhost && sampleGhostAt(activeGhost, runTime, tmpGhostPos, tmpGhostRot)) {
+    // Update translucent live Ghost Flyer (hidden on launch ramp so wireframe never clips athlete boots)
+    const allowGhost = physics.launchPhase !== 'READY' && physics.launchPhase !== 'SPRINT' && runTime >= 0.45;
+    if (allowGhost && activeGhost && sampleGhostAt(activeGhost, runTime, tmpGhostPos, tmpGhostRot)) {
       ghostMesh.visible = true;
       ghostMesh.position.copy(tmpGhostPos);
       ghostMesh.rotation.copy(tmpGhostRot);
@@ -1487,6 +1583,8 @@ function animate(now) {
         ? `GHOST ${zDiff.toFixed(2)}s AHEAD`
         : `AHEAD OF GHOST -${Math.abs(zDiff).toFixed(2)}s`;
       elGhostDelta.classList.remove('hidden');
+    } else {
+      ghostMesh.visible = false;
     }
 
     // Ring checks with Trackmania-style live Ghost split delta!
@@ -1505,20 +1603,6 @@ function animate(now) {
       // Capture an iconic mid-flight action shot around ring 3 or 4 for the X Medal Postcard!
       if (!capturedActionShot && (ringEv.index === 3 || ringEv.index === 4)) {
         captureFlightSnapshot();
-      }
-    }
-
-    // Auto-deploy IMPOSSIBLE® Parachute Canopy strictly AFTER clearing the 8th & final ring (locks official clock, aligns perfectly onto Bullseye!)
-    const distToFinish = physics.position.z - (-currentCourse.courseLength);
-    const lastRing = courseRings[courseRings.length - 1];
-    const pastLastRing = lastRing
-      ? physics.position.z < lastRing.position.z - 14
-      : distToFinish < 110;
-    if (pastLastRing && !physics.chuteOpen) {
-      if (physics.deployChute()) {
-        if (sound.playPilotChutePop) sound.playPilotChutePop();
-        else sound.playChuteOpen();
-        showToast(`CLOCK LOCKED ${formatTime(runTime)} · STEER ONTO BULLSEYE!`);
       }
     }
 
@@ -1691,7 +1775,7 @@ function animate(now) {
   });
   cinematicFX.render2D(fxCtx, fxCanvas.width, fxCanvas.height);
 
-  renderer.render(scene, camera);
+  renderWithFrame1ChuteWarmup();
 }
 
 requestAnimationFrame(animate);

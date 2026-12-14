@@ -41,22 +41,22 @@ function createAthleteSuitTexture(part = 'top') {
   canvas.height = h;
   const ctx = canvas.getContext('2d');
 
-  // Rich sunlit IMPOSSIBLE® Cobalt-Navy technical ripstop base (pops crisply even in deep canyon shadows!)
+  // Seamless continuous one-piece IMPOSSIBLE® Cobalt-Navy ripstop flight suit (zero coat-tail UV bleed!)
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   if (part === 'top') {
-    bg.addColorStop(0.0, '#18448c');
-    bg.addColorStop(0.5, '#123570');
+    bg.addColorStop(0.0, '#143b7d');
+    bg.addColorStop(0.55, '#103066');
     bg.addColorStop(1.0, '#0d2856');
   } else {
-    bg.addColorStop(0.0, '#123570');
-    bg.addColorStop(0.55, '#0f2c5e');
-    bg.addColorStop(1.0, '#0b2046');
+    bg.addColorStop(0.0, '#103066');
+    bg.addColorStop(0.55, '#0d2856');
+    bg.addColorStop(1.0, '#0a2046');
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Fine woven ripstop nylon micro-grid (crisp fabric sheen at close range)
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.065)';
+  // Fine woven ripstop nylon micro-grid + subtle diagonal ballistic texture
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.055)';
   ctx.lineWidth = 1;
   for (let i = 0; i < w; i += 8) {
     ctx.beginPath();
@@ -69,44 +69,80 @@ function createAthleteSuitTexture(part = 'top') {
     ctx.stroke();
   }
 
-  // Strictly official IMPOSSIBLE® athletic paneling (#000000, #FFFFFF, #0D2856, #2563EB)
+  // Strictly official IMPOSSIBLE® technical accents (#000000, #FFFFFF, #0D2856, #2563EB)
   if (part === 'top') {
-    // Crisp matte-carbon collar + bold Royal-Blue (#2563EB) & White (#FFFFFF) athletic sleeve/shoulder stripes
-    ctx.fillStyle = '#121826';
-    ctx.fillRect(0, 0, w, 42);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 46, w, 14);
-    ctx.fillStyle = '#2563eb';
-    ctx.fillRect(0, 60, w, 24);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 84, w, 6);
-
-    // Subtle crisp vertical seam & sleeve cuff highlights (clean dark Navy waist hem — zero stray hem triangles!)
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.fillRect(w * 0.495, 90, 4, h - 130);
-    ctx.fillStyle = '#2563eb';
-    ctx.fillRect(0, Math.round(h * 0.42), 22, Math.round(h * 0.36));
-    ctx.fillRect(w - 22, Math.round(h * 0.42), 22, Math.round(h * 0.36));
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(22, Math.round(h * 0.42), 6, Math.round(h * 0.36));
-    ctx.fillRect(w - 28, Math.round(h * 0.42), 6, Math.round(h * 0.36));
+    // Subtle matte-carbon cordura shoulder reinforcement + sleek micro-piping (NO bright lower-back blocks!)
+    ctx.fillStyle = 'rgba(13, 24, 44, 0.55)';
+    ctx.fillRect(0, 0, w, 28);
+    ctx.strokeStyle = 'rgba(37, 99, 235, 0.48)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 30);
+    ctx.lineTo(w, 30);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 34);
+    ctx.lineTo(w, 34);
+    ctx.stroke();
   } else {
-    // Flight pants: reinforced charcoal knee panels + crisp Royal-Blue & Pure White athletic outer leg piping
-    ctx.fillStyle = '#141b28';
+    // Flight pants: subtle cordura knee patches + clean Royal-Blue & White side piping
+    ctx.fillStyle = 'rgba(14, 22, 36, 0.62)';
     ctx.fillRect(0, Math.round(h * 0.44), w, Math.round(h * 0.13));
 
-    for (const sx of [18, w - 34, Math.round(w * 0.475)]) {
+    for (const sx of [16, w - 28]) {
       ctx.fillStyle = '#2563eb';
-      ctx.fillRect(sx, 0, 14, h);
+      ctx.fillRect(sx, 0, 9, h);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(sx + 14, 0, 5, h);
+      ctx.fillRect(sx + 9, 0, 3, h);
     }
 
     // Boot gaiter cuff
     ctx.fillStyle = '#0e1420';
-    ctx.fillRect(0, Math.round(h * 0.87), w, Math.round(h * 0.13));
+    ctx.fillRect(0, Math.round(h * 0.88), w, Math.round(h * 0.12));
   }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Procedural Salomon/La Sportiva BASE approach boot texture with crisp midsole & Vibram sole contrast
+ * so boot soles facing the chase camera read with real geometric tread depth instead of flat black blobs.
+ */
+function createAthleteBootTexture() {
+  const w = 256;
+  const h = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+
+  // Charcoal technical ballistic mesh upper
+  ctx.fillStyle = '#1e2533';
+  ctx.fillRect(0, 0, w, h);
+
+  // Crisp slate-grey EVA cushioned midsole & Vibram tread outsole ribs
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(0, Math.round(h * 0.64), w, Math.round(h * 0.14));
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(0, Math.round(h * 0.60), w, Math.round(h * 0.04));
+
+  // Tread lug bars along lower outsole zone
+  ctx.fillStyle = '#2b3445';
+  ctx.fillRect(0, Math.round(h * 0.78), w, Math.round(h * 0.22));
+  ctx.fillStyle = '#64748b';
+  for (let x = 6; x < w; x += 18) {
+    ctx.fillRect(x, Math.round(h * 0.80), 8, Math.round(h * 0.18));
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(4, 4, w - 8, h - 8);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -220,20 +256,20 @@ function buildSculptedAeroHelmet(helmetMat, visorMat, darkMat, blueMat, whiteMat
     hg.add(s);
   }
 
-  // 5. Low-profile chin/crown GoPro HERO action camera mount
-  const mount = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.014, 0.028), darkMat);
-  mount.position.set(0, 0.120, 0.032);
-  mount.rotation.x = 0.22;
+  // 5. Sleek recessed low-profile brow GoPro HERO action camera (no tall rear crown bump!)
+  const mount = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.010, 0.022), darkMat);
+  mount.position.set(0, 0.098, 0.072);
+  mount.rotation.x = 0.42;
   hg.add(mount);
 
-  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.034, 0.026), darkMat);
-  camBody.position.set(0, 0.140, 0.042);
-  camBody.rotation.x = 0.16;
+  const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.026, 0.020), darkMat);
+  camBody.position.set(0, 0.112, 0.082);
+  camBody.rotation.x = 0.28;
   hg.add(camBody);
 
-  const lensRing = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.008, 12), blueMat);
+  const lensRing = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.006, 12), blueMat);
   lensRing.rotation.x = Math.PI / 2;
-  lensRing.position.set(-0.012, 0.140, 0.056);
+  lensRing.position.set(-0.010, 0.112, 0.093);
   hg.add(lensRing);
 
   return hg;
@@ -333,6 +369,7 @@ export class HumanAthlete {
         const model = gltf.scene;
         const topTex = createAthleteSuitTexture('top');
         const bottomTex = createAthleteSuitTexture('bottom');
+        const bootTex = createAthleteBootTexture();
 
         model.traverse((obj) => {
           if (obj.isBone) {
@@ -350,6 +387,23 @@ export class HumanAthlete {
             const mName = obj.name || origMat?.name || '';
 
             if (mName.includes('Outfit_Top')) {
+              // Tuck lower jacket-tail vertices (y < 0.90 in standing pose) cleanly inward so the suit
+              // reads as a sleek tailored one-piece flight suit instead of a flared coat-tail!
+              const posAttr = obj.geometry?.attributes?.position;
+              if (posAttr) {
+                for (let vi = 0; vi < posAttr.count; vi++) {
+                  const vx = posAttr.getX(vi);
+                  const vy = posAttr.getY(vi);
+                  const vz = posAttr.getZ(vi);
+                  if (vy < 0.90 && Math.abs(vx) < 0.24) {
+                    const t = THREE.MathUtils.clamp((0.90 - vy) / 0.30, 0, 1);
+                    const pull = 1.0 - t * 0.16;
+                    posAttr.setXYZ(vi, vx * pull, Math.max(0.84, vy + t * 0.14), vz * pull);
+                  }
+                }
+                posAttr.needsUpdate = true;
+                obj.geometry.computeVertexNormals();
+              }
               const mat = new THREE.MeshPhysicalMaterial({
                 color: 0xffffff,
                 map: topTex,
@@ -383,11 +437,12 @@ export class HumanAthlete {
               obj.material = mat;
             } else if (mName.includes('Footwear')) {
               obj.material = new THREE.MeshStandardMaterial({
-                color: 0x161b24,
+                color: 0xffffff,
+                map: bootTex,
                 normalMap: origNorm,
-                normalScale: new THREE.Vector2(1.35, 1.35),
-                roughness: 0.68,
-                metalness: 0.10,
+                normalScale: new THREE.Vector2(1.45, 1.45),
+                roughness: 0.64,
+                metalness: 0.12,
               });
             } else if (mName.includes('Body')) {
               // Tactical matte carbon/neoprene 5-finger gloves & neck gaiter
@@ -484,16 +539,24 @@ export class HumanAthlete {
   }
 
   /**
-   * Compute live position of any bone in `bodyGroup` local space (for anchoring wingtips, contrails, toggles).
+   * Compute live position of any bone in any ancestor/target Object3D's local space.
+   * Pass skipMatrixUpdate = true after calling targetObj.updateMatrixWorld(true) once per frame.
    */
-  getBoneInBodySpace(boneName, target = new THREE.Vector3()) {
+  getBoneInSpace(boneName, spaceObj, target = new THREE.Vector3(), skipMatrixUpdate = false) {
     const bone = this.bones[boneName];
-    if (!bone || !this.parent) return null;
-    this.parent.updateMatrixWorld(true);
+    if (!bone || !spaceObj) return null;
+    if (!skipMatrixUpdate) spaceObj.updateMatrixWorld(true);
     bone.getWorldPosition(_tmpV1);
-    _tmpM1.copy(this.parent.matrixWorld).invert();
+    _tmpM1.copy(spaceObj.matrixWorld).invert();
     target.copy(_tmpV1).applyMatrix4(_tmpM1);
     return target;
+  }
+
+  /**
+   * Compute live position of any bone in `bodyGroup` local space (for anchoring wings, contrails, toggles).
+   */
+  getBoneInBodySpace(boneName, target = new THREE.Vector3(), skipMatrixUpdate = false) {
+    return this.getBoneInSpace(boneName, this.parent, target, skipMatrixUpdate);
   }
 
   /**
@@ -757,21 +820,21 @@ export class HumanAthlete {
       }
     } else if (launchPhase === 'FREEFALL') {
       // AUTHENTIC SQUIRREL WINGSUITS 45° SHALLOW-POOL DIVE EXIT:
-      // Arms tucked smoothly back along hips (soft ergonomic elbow curve), waiting for [SPACE] wing pop!
-      tSpineArch = -0.16;
-      tHeadPitch = -0.54;
-      tArmSpreadL = -0.54;
-      tArmSpreadR = -0.54;
-      tArmFwdL = -0.14;
-      tArmFwdR = -0.14;
-      tElbowL = 0.26;
-      tElbowR = 0.26;
-      tHipPitchL = -0.06;
-      tHipPitchR = -0.06;
-      tHipSpreadL = 0.10;
-      tHipSpreadR = 0.10;
-      tKneeL = 0.18;
-      tKneeR = 0.18;
+      // Arms curved cleanly along outer ribs/hips so athlete silhouette reads unmistakably human before [SPACE] pop!
+      tSpineArch = -0.18;
+      tHeadPitch = -0.52;
+      tArmSpreadL = -0.32;
+      tArmSpreadR = -0.32;
+      tArmFwdL = 0.06;
+      tArmFwdR = 0.06;
+      tElbowL = 0.44;
+      tElbowR = 0.44;
+      tHipPitchL = -0.04;
+      tHipPitchR = -0.04;
+      tHipSpreadL = 0.14;
+      tHipSpreadR = 0.14;
+      tKneeL = 0.24;
+      tKneeR = 0.24;
       tAnkleL = 0.36;
       tAnkleR = 0.36;
     } else {

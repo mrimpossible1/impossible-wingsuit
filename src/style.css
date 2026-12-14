@@ -2083,7 +2083,7 @@ html, body, #app {
 .open-wings-prompt {
   position: fixed;
   left: 50%;
-  top: 44%;
+  top: 22%;
   transform: translate(-50%, -50%);
   z-index: 38;
   display: flex;

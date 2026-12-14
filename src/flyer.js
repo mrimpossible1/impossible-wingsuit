@@ -834,8 +834,8 @@ function createBrandBadgeTextures(logoImg, w = 1024, h = 440, padX = 44) {
  * Supports flipV=true so the underside skin ALSO reads 100% right-side-up from below/behind!
  */
 function createChuteCanopyTextures(logoImg, flipV = false) {
-  const w = 2048;
-  const h = 768;
+  const w = 1024;
+  const h = 384;
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = w;
   colorCanvas.height = h;
@@ -870,23 +870,23 @@ function createChuteCanopyTextures(logoImg, flipV = false) {
   }
 
   // Crisp White vertical racing stripes framing the center 5-cell Navy brand panel
-  const stripeW = 36;
+  const stripeW = 18;
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(cellW * 2 - stripeW * 0.5, 0, stripeW, h);
   ctx.fillRect(cellW * 7 - stripeW * 0.5, 0, stripeW, h);
 
   // Leading-edge & trailing-edge crisp White + Royal Blue trim bars
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, 30);
-  ctx.fillRect(0, h - 30, w, 30);
+  ctx.fillRect(0, 0, w, 15);
+  ctx.fillRect(0, h - 15, w, 15);
   ctx.fillStyle = '#2563eb';
-  ctx.fillRect(cellW * 2, 30, cellW * 5, 22);
-  ctx.fillRect(cellW * 2, h - 52, cellW * 5, 22);
+  ctx.fillRect(cellW * 2, 15, cellW * 5, 11);
+  ctx.fillRect(cellW * 2, h - 26, cellW * 5, 11);
 
   // Stitched ripstop cross-rib load tapes
   ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.lineWidth = 2;
-  for (let y = 128; y < h; y += 128) {
+  ctx.lineWidth = 1.5;
+  for (let y = 64; y < h; y += 64) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
@@ -915,8 +915,8 @@ function createChuteCanopyTextures(logoImg, flipV = false) {
       }
       if (withShadow) {
         targetCtx.shadowColor = 'rgba(2, 8, 24, 0.72)';
-        targetCtx.shadowBlur = 20;
-        targetCtx.shadowOffsetY = 4;
+        targetCtx.shadowBlur = 10;
+        targetCtx.shadowOffsetY = 2;
       }
       targetCtx.drawImage(logoImg, dx, dy, drawW, drawH);
       targetCtx.restore();
@@ -1867,19 +1867,15 @@ export class WingsuitFlyer {
 
     this.backLogoMat.map = this.backBadgeMaps.map;
     this.backLogoMat.emissiveMap = this.backBadgeMaps.emissiveMap;
-    this.backLogoMat.needsUpdate = true;
 
     this.chestLogoMat.map = this.chestBadgeMaps.map;
     this.chestLogoMat.emissiveMap = this.chestBadgeMaps.emissiveMap;
-    this.chestLogoMat.needsUpdate = true;
 
     this.chuteTopMat.map = this.chuteTopMaps.map;
     this.chuteTopMat.emissiveMap = this.chuteTopMaps.emissiveMap;
-    this.chuteTopMat.needsUpdate = true;
 
     this.chuteBottomMat.map = this.chuteBottomMaps.map;
     this.chuteBottomMat.emissiveMap = this.chuteBottomMaps.emissiveMap;
-    this.chuteBottomMat.needsUpdate = true;
 
     oldBack?.map?.dispose();
     oldBack?.emissiveMap?.dispose();
@@ -1943,31 +1939,33 @@ export class WingsuitFlyer {
     ringGeo.rotateX(Math.PI / 2);
     const buckleGeo = new THREE.BoxGeometry(0.078, 0.022, 0.048);
 
+    this._legacyRigStraps = new THREE.Group();
     for (const s of [-1, 1]) {
       const strap = new THREE.Mesh(strapGeo, this.webbingMat);
       strap.position.set(s * 0.23, 0.055, -0.24);
       strap.rotation.y = s * 0.16;
       strap.rotation.x = 0.20;
-      rigGroup.add(strap);
+      this._legacyRigStraps.add(strap);
 
       // Crisp white harness edge piping
       const trim = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.042, 0.44), this.whiteMat);
       trim.position.set(s * 0.262, 0.058, -0.24);
       trim.rotation.y = s * 0.16;
       trim.rotation.x = 0.20;
-      rigGroup.add(trim);
+      this._legacyRigStraps.add(trim);
 
       // Brushed aluminum 3-ring harness release ring on each shoulder!
       const ring = new THREE.Mesh(ringGeo, this.metalMat);
       ring.position.set(s * 0.24, 0.088, -0.34);
-      rigGroup.add(ring);
+      this._legacyRigStraps.add(ring);
 
       // Lower hip quick-release aluminum buckle
       const hipBuckle = new THREE.Mesh(buckleGeo, this.metalMat);
       hipBuckle.position.set(s * 0.25, -0.035, 0.26);
       hipBuckle.rotation.y = -s * 0.2;
-      rigGroup.add(hipBuckle);
+      this._legacyRigStraps.add(hipBuckle);
     }
+    rigGroup.add(this._legacyRigStraps);
 
     // Pilot-chute deployment handle pouch tucked at lower-right corner of BASE rig
     const pcPouch = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.09, 6, 8), this.blueMat);
@@ -2446,7 +2444,10 @@ export class WingsuitFlyer {
     this.rightTipAnchor.position.set(1.16, 0.0, 0.32);
     this.rightArmWing.add(this.rightTipAnchor);
 
-    // Real 67-Bone Anatomically Sculpted & Rigged Human Athlete (replaces rigid capsules seamlessly on load!)
+    // Live Bone-Driven Pressurized 3D Wingsuit Membranes (zero-gap span between real human wrists, ribs & ankles!)
+    this._buildDynamicWingsuitMembranes(g);
+
+    // Real 67-Bone Anatomically Sculpted & Rigged Human Athlete (replaces rigid capsules & rigid wings seamlessly!)
     this.humanAthlete = new HumanAthlete({
       parent: g,
       helmetMat: this.helmetMat,
@@ -2455,32 +2456,299 @@ export class WingsuitFlyer {
       blueMat: this.blueMat,
       whiteMat: this.whiteMat,
       onLoaded: () => {
-        // Hide rigid capsule action-figure body parts; keep quilted wingsuit membranes + BASE rig!
+        // Hide ALL legacy rigid capsule parts AND rigid unskinned wings (replaced by live bone-driven membranes!)
         if (this._legacyTorso) this._legacyTorso.visible = false;
         if (this._legacyYoke) this._legacyYoke.visible = false;
         if (this._legacyHead) this._legacyHead.visible = false;
         if (this.leftLeg) this.leftLeg.visible = false;
         if (this.rightLeg) this.rightLeg.visible = false;
-        if (this.leftArmWing?.legacyLimbs) {
-          this.leftArmWing.legacyLimbs.forEach((m) => { m.visible = false; });
-        }
-        if (this.rightArmWing?.legacyLimbs) {
-          this.rightArmWing.legacyLimbs.forEach((m) => { m.visible = false; });
-        }
-        // Tailor the dorsal IMPOSSIBLE® BASE container & chest harness snugly onto the real human torso!
+        if (this.leftArmWing) this.leftArmWing.visible = false;
+        if (this.rightArmWing) this.rightArmWing.visible = false;
+        if (this.tailWing) this.tailWing.visible = false;
+        if (this._legacyRigStraps) this._legacyRigStraps.visible = false;
+
+        // Sleek, athletic, high-riding BASE container seated cleanly between the shoulder blades (never hides helmet!)
         if (this.rigGroup) {
-          this.rigGroup.scale.set(0.74, 0.78, 0.78);
-          this.rigGroup.position.set(0, 0.142, -0.05);
+          this.rigGroup.scale.set(0.58, 0.62, 0.60);
+          this.rigGroup.position.set(0, 0.118, -0.16);
         }
         if (this.chestGroup) {
-          this.chestGroup.scale.set(0.68, 0.72, 0.72);
-          this.chestGroup.position.set(0, 0.025, -0.08);
+          this.chestGroup.scale.set(0.56, 0.60, 0.60);
+          this.chestGroup.position.set(0, 0.042, -0.14);
         }
       },
     });
 
     // Slight heroic scale so silhouette & IMPOSSIBLE® back logo pop crisply in 3P chase drone cam!
     g.scale.setScalar(1.24);
+  }
+
+  /**
+   * Builds 3 zero-allocation dynamic quilted 3D airfoil meshes (`dynLeftWing`, `dynRightWing`, `dynTailWing`)
+   * whose vertices stretch every frame directly between the real HumanAthlete skeleton bones:
+   *  - Arm wings enclose Shoulder -> ForeArm -> Hand (+0.09m wrist gripper cuff so hands NEVER dangle limp!)
+   *    down to Spine1 -> Hips -> Outer Thigh.
+   *  - Leg/tail wing stretches 100% wall-to-wall between Left & Right inner thigh/knee/ankle (stopping strictly
+   *    at the ankles — NEVER stabbing through launch planks or hanging past boot heels!).
+   *  - All 3 hide cleanly during READY, SPRINT, CHUTE, and BASE Trick Mode (zero fairy wings or surfboard keel!).
+   */
+  _buildDynamicWingsuitMembranes(parentGroup) {
+    const makeDynamicAirfoilMesh = (uSegs, vSegs, mat) => {
+      const cols = uSegs + 1;
+      const rows = vSegs + 1;
+      const surfVerts = cols * rows;
+      // Top surface + bottom surface = 2 * surfVerts for true pressurized 3D airfoil volume
+      const totalVerts = surfVerts * 2;
+      const positions = new Float32Array(totalVerts * 3);
+      const uvs = new Float32Array(totalVerts * 2);
+      const indices = [];
+
+      for (let side = 0; side < 2; side++) {
+        const base = side * surfVerts;
+        for (let r = 0; r < rows; r++) {
+          const v = r / vSegs;
+          for (let c = 0; c < cols; c++) {
+            const u = c / uSegs;
+            const vi = base + r * cols + c;
+            uvs[vi * 2 + 0] = u;
+            uvs[vi * 2 + 1] = v;
+          }
+        }
+        for (let r = 0; r < vSegs; r++) {
+          for (let c = 0; c < uSegs; c++) {
+            const a = base + r * cols + c;
+            const b = a + 1;
+            const d = a + cols;
+            const e = d + 1;
+            if (side === 0) {
+              indices.push(a, d, b, b, d, e);
+            } else {
+              indices.push(a, b, d, b, e, d);
+            }
+          }
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.userData = { uSegs, vSegs, surfVerts };
+      parentGroup.add(mesh);
+      return mesh;
+    };
+
+    this.dynLeftWing = makeDynamicAirfoilMesh(10, 5, this.wingMat);
+    this.dynRightWing = makeDynamicAirfoilMesh(10, 5, this.wingMat);
+    this.dynTailWing = makeDynamicAirfoilMesh(8, 6, this.tailWingMat);
+
+    // Pre-allocated scratch vectors for zero-GC per-frame bone skinning
+    this._b = {
+      lSh: new THREE.Vector3(), lEl: new THREE.Vector3(), lHa: new THREE.Vector3(),
+      rSh: new THREE.Vector3(), rEl: new THREE.Vector3(), rHa: new THREE.Vector3(),
+      sp1: new THREE.Vector3(), hips: new THREE.Vector3(),
+      lHip: new THREE.Vector3(), lKnee: new THREE.Vector3(), lFoot: new THREE.Vector3(),
+      rHip: new THREE.Vector3(), rKnee: new THREE.Vector3(), rFoot: new THREE.Vector3(),
+      lead: new THREE.Vector3(), trail: new THREE.Vector3(), tipExt: new THREE.Vector3(),
+      rootMid: new THREE.Vector3(), rootHip: new THREE.Vector3(),
+      leftEdge: new THREE.Vector3(), rightEdge: new THREE.Vector3(),
+    };
+  }
+
+  _updateDynamicWingsuitMembranes(physics, timeSec, isBaseMode, uprightT) {
+    if (!this.humanAthlete?.ready || !this.dynLeftWing || !this.dynRightWing || !this.dynTailWing) return;
+
+    const launchPhase = physics.launchPhase || 'FLYING';
+    const wOpen = THREE.MathUtils.clamp(physics.wingOpenT ?? 1, 0, 1);
+
+    // Hide completely on ground launch (READY/SPRINT), under open canopy (chuteOpen), and in BASE Trick Mode!
+    const showArmWings = !isBaseMode && !physics.chuteOpen && uprightT < 0.08 && (launchPhase === 'FLYING' || (launchPhase === 'FREEFALL' && wOpen > 0.02));
+    const showTailWing = !isBaseMode && !physics.chuteOpen && uprightT < 0.08 && launchPhase === 'FLYING' && wOpen > 0.10;
+
+    this.dynLeftWing.visible = showArmWings;
+    this.dynRightWing.visible = showArmWings;
+    this.dynTailWing.visible = showTailWing;
+
+    if (!showArmWings && !showTailWing) return;
+
+    // Update bodyGroup world matrix ONCE and read all live bones in bodyGroup space (zero allocations!)
+    this.bodyGroup.updateMatrixWorld(true);
+    const ha = this.humanAthlete;
+    const b = this._b;
+    ha.getBoneInBodySpace('Spine1', b.sp1, true);
+    ha.getBoneInBodySpace('Hips', b.hips, true);
+    ha.getBoneInBodySpace('LeftUpLeg', b.lHip, true);
+    ha.getBoneInBodySpace('RightUpLeg', b.rHip, true);
+
+    const flutterAmp = (0.004 + THREE.MathUtils.clamp((physics.speed || 55) / 75, 0, 1) * 0.011) * wOpen;
+
+    if (showArmWings) {
+      ha.getBoneInBodySpace('LeftArm', b.lSh, true);
+      ha.getBoneInBodySpace('LeftForeArm', b.lEl, true);
+      ha.getBoneInBodySpace('LeftHand', b.lHa, true);
+      ha.getBoneInBodySpace('RightArm', b.rSh, true);
+      ha.getBoneInBodySpace('RightForeArm', b.rEl, true);
+      ha.getBoneInBodySpace('RightHand', b.rHa, true);
+
+      const updateArmMesh = (mesh, sh, el, hand, hip, sideSign) => {
+        const { uSegs, vSegs, surfVerts } = mesh.userData;
+        const cols = uSegs + 1;
+        const rows = vSegs + 1;
+        const pos = mesh.geometry.attributes.position;
+
+        // Extend wrist anchor ~0.18m past hand bone along forearm->hand direction to enclose gloved fingers cleanly!
+        b.tipExt.subVectors(hand, el);
+        const len = b.tipExt.length();
+        if (len > 0.01) b.tipExt.multiplyScalar(0.18 / len);
+        else b.tipExt.set(sideSign * 0.18, 0, 0.02);
+        const tipX = hand.x + b.tipExt.x;
+        const tipY = hand.y + b.tipExt.y;
+        const tipZ = hand.z + b.tipExt.z;
+
+        // Root torso anchor along side of ribs -> outer mid-thigh for sleek real wingsuit planform
+        const rootFrontX = sh.x * 0.84;
+        const rootFrontY = sh.y - 0.02;
+        const rootFrontZ = sh.z + 0.02;
+        const rootRearX = hip.x + sideSign * 0.09;
+        const rootRearY = hip.y - 0.02;
+        const rootRearZ = hip.z + 0.34;
+
+        const inflate = THREE.MathUtils.smoothstep(wOpen, 0.0, 1.0);
+        const maxThick = 0.056 * inflate;
+
+        for (let c = 0; c < cols; c++) {
+          const u = c / uSegs; // 0 = torso root, 1 = enclosed wrist tip
+          // Leading edge follows real human Shoulder -> Elbow -> Wrist-Tip smoothly!
+          if (u < 0.5) {
+            const t = u * 2.0;
+            b.lead.set(
+              THREE.MathUtils.lerp(rootFrontX, el.x, t),
+              THREE.MathUtils.lerp(rootFrontY, el.y, t),
+              THREE.MathUtils.lerp(rootFrontZ, el.z, t)
+            );
+          } else {
+            const t = (u - 0.5) * 2.0;
+            b.lead.set(
+              THREE.MathUtils.lerp(el.x, tipX, t),
+              THREE.MathUtils.lerp(el.y, tipY, t),
+              THREE.MathUtils.lerp(el.z, tipZ, t)
+            );
+          }
+
+          // Trailing edge sweeps smoothly from outer hip/thigh to wrist gripper (curved airfoil planform!)
+          const trailCurve = Math.pow(u, 0.85);
+          const sweepSag = Math.sin(u * Math.PI) * 0.14 * inflate;
+          b.trail.set(
+            THREE.MathUtils.lerp(rootRearX, tipX, trailCurve),
+            THREE.MathUtils.lerp(rootRearY, tipY - 0.015, trailCurve),
+            THREE.MathUtils.lerp(rootRearZ, tipZ + 0.11, trailCurve) + sweepSag
+          );
+
+          // Pressurized 7-cell ram-air rib pillow modulation across span
+          const cellWave = Math.abs(Math.sin(u * Math.PI * 7.0));
+          const spanEnv = Math.sin(Math.pow(u, 0.72) * Math.PI * 0.94 + 0.08);
+          const cellThick = maxThick * (0.45 + 0.55 * cellWave) * spanEnv;
+
+          for (let r = 0; r < rows; r++) {
+            const v = r / vSegs; // 0 = leading edge, 1 = trailing edge
+            const px = THREE.MathUtils.lerp(b.lead.x, b.trail.x, v);
+            const pyBase = THREE.MathUtils.lerp(b.lead.y, b.trail.y, v);
+            const pz = THREE.MathUtils.lerp(b.lead.z, b.trail.z, v);
+
+            // Airfoil camber + high-frequency trailing-edge flutter
+            const chordEnv = Math.sin(Math.pow(v, 0.68) * Math.PI);
+            const camber = chordEnv * 0.028 * inflate;
+            const halfH = chordEnv * cellThick + 0.005;
+            const flutter = v * v * Math.sin(timeSec * 38.0 + u * 18.0 + sideSign) * flutterAmp;
+
+            const viTop = r * cols + c;
+            const viBot = surfVerts + viTop;
+            pos.setXYZ(viTop, px, pyBase + camber + halfH + flutter, pz);
+            pos.setXYZ(viBot, px, pyBase + camber - halfH * 0.65 + flutter, pz);
+          }
+        }
+        pos.needsUpdate = true;
+        mesh.geometry.computeVertexNormals();
+      };
+
+      updateArmMesh(this.dynLeftWing, b.lSh, b.lEl, b.lHa, b.lHip, -1);
+      updateArmMesh(this.dynRightWing, b.rSh, b.rEl, b.rHa, b.rHip, 1);
+    }
+
+    if (showTailWing) {
+      ha.getBoneInBodySpace('LeftLeg', b.lKnee, true);
+      ha.getBoneInBodySpace('LeftFoot', b.lFoot, true);
+      ha.getBoneInBodySpace('RightLeg', b.rKnee, true);
+      ha.getBoneInBodySpace('RightFoot', b.rFoot, true);
+
+      const { uSegs, vSegs, surfVerts } = this.dynTailWing.userData;
+      const cols = uSegs + 1;
+      const rows = vSegs + 1;
+      const pos = this.dynTailWing.geometry.attributes.position;
+      const inflate = THREE.MathUtils.smoothstep(wOpen, 0.1, 1.0);
+
+      for (let r = 0; r < rows; r++) {
+        const v = r / vSegs; // 0 = pelvis/upper-thigh -> 1 = ankles (0.88 of shin, NEVER past boots!)
+        const legT = v * 0.88;
+        if (legT < 0.5) {
+          const t = legT * 2.0;
+          b.leftEdge.lerpVectors(b.lHip, b.lKnee, t);
+          b.rightEdge.lerpVectors(b.rHip, b.rKnee, t);
+        } else {
+          const t = (legT - 0.5) * 2.0;
+          b.leftEdge.lerpVectors(b.lKnee, b.lFoot, t);
+          b.rightEdge.lerpVectors(b.rKnee, b.rFoot, t);
+        }
+        // Tuck wing edges slightly INSIDE the leg centerline so fabric merges seamlessly into the pants (ZERO air gap!)
+        const spanEnv = Math.sin(v * Math.PI);
+        for (let c = 0; c < cols; c++) {
+          const u = c / uSegs; // 0 = left leg seam -> 1 = right leg seam
+          const px = THREE.MathUtils.lerp(b.leftEdge.x, b.rightEdge.x, u);
+          const py = THREE.MathUtils.lerp(b.leftEdge.y, b.rightEdge.y, u) - 0.01;
+          const pz = THREE.MathUtils.lerp(b.leftEdge.z, b.rightEdge.z, u);
+
+          const cellPuff = Math.abs(Math.sin(u * Math.PI * 5.0));
+          const halfH = (0.008 + 0.030 * inflate * (0.4 + 0.6 * cellPuff) * (0.3 + 0.7 * spanEnv));
+          const flutter = v * v * Math.sin(timeSec * 34.0 + u * 14.0) * flutterAmp * 0.8;
+
+          const viTop = r * cols + c;
+          const viBot = surfVerts + viTop;
+          pos.setXYZ(viTop, px, py + halfH + flutter, pz);
+          pos.setXYZ(viBot, px, py - halfH * 0.75 + flutter, pz);
+        }
+      }
+      pos.needsUpdate = true;
+      this.dynTailWing.geometry.computeVertexNormals();
+    }
+  }
+
+  /**
+   * Returns all chute / pilot-chute / bridle textures so renderer.initTexture() pre-uploads
+   * them at boot & logo-load, completely eliminating the 1-second cold chute-deploy GPU freeze!
+   */
+  getWarmupTextures() {
+    const out = [];
+    const mats = [
+      this.chuteTopMat,
+      this.chuteBottomMat,
+      this.pilotChuteMat,
+      this.bridleMat,
+      this.wingMat,
+      this.tailWingMat,
+    ];
+    for (const m of mats) {
+      if (!m) continue;
+      if (m.map) out.push(m.map);
+      if (m.emissiveMap) out.push(m.emissiveMap);
+      if (m.normalMap) out.push(m.normalMap);
+      if (m.roughnessMap) out.push(m.roughnessMap);
+    }
+    return out;
   }
 
   _buildParachute() {
@@ -2578,35 +2846,36 @@ export class WingsuitFlyer {
     this.canopyPivot = canopyPivot;
 
     // 3D Split Front & Rear Nylon Harness Risers + Machined Brushed-Aluminum Rapid Links & Brake Guide Rings
-    const riserGeo = new THREE.BoxGeometry(0.048, 0.98, 0.032);
-    const linkGeo = new THREE.TorusGeometry(0.034, 0.010, 6, 12);
-    const guideRingGeo = new THREE.TorusGeometry(0.026, 0.008, 6, 12);
+    // Anchored cleanly to the human athlete's shoulder harness 3-rings (~x=±0.20, y=0.05) -> rapid links (x=±0.34, y=1.07)
+    const riserGeo = new THREE.BoxGeometry(0.038, 1.06, 0.026);
+    const linkGeo = new THREE.TorusGeometry(0.032, 0.009, 6, 12);
+    const guideRingGeo = new THREE.TorusGeometry(0.024, 0.007, 6, 12);
     for (const s of [-1, 1]) {
       // Front riser (A/B lines + W front-riser swoop)
       const frontRiser = new THREE.Mesh(riserGeo, this.webbingMat);
-      frontRiser.position.set(s * 0.28, 0.62, -0.09);
-      frontRiser.rotation.z = -s * 0.15;
-      frontRiser.rotation.x = -0.08;
+      frontRiser.position.set(s * 0.27, 0.56, -0.07);
+      frontRiser.rotation.z = -s * 0.14;
+      frontRiser.rotation.x = -0.06;
       this.chuteGroup.add(frontRiser);
 
       const frontLink = new THREE.Mesh(linkGeo, this.metalMat);
-      frontLink.position.set(s * 0.35, 1.07, -0.13);
+      frontLink.position.set(s * 0.34, 1.07, -0.11);
       this.chuteGroup.add(frontLink);
 
       // Rear riser (C/D lines + steering brake guide ring)
       const rearRiser = new THREE.Mesh(riserGeo, this.webbingMat);
-      rearRiser.position.set(s * 0.28, 0.62, 0.10);
-      rearRiser.rotation.z = -s * 0.15;
-      rearRiser.rotation.x = 0.08;
+      rearRiser.position.set(s * 0.27, 0.56, 0.08);
+      rearRiser.rotation.z = -s * 0.14;
+      rearRiser.rotation.x = 0.06;
       this.chuteGroup.add(rearRiser);
 
       const rearLink = new THREE.Mesh(linkGeo, this.metalMat);
-      rearLink.position.set(s * 0.35, 1.07, 0.14);
+      rearLink.position.set(s * 0.34, 1.07, 0.12);
       this.chuteGroup.add(rearLink);
 
       // Rear-riser aluminum brake-line guide ring
       const guideRing = new THREE.Mesh(guideRingGeo, this.metalMat);
-      guideRing.position.set(s * 0.37, 0.96, 0.17);
+      guideRing.position.set(s * 0.35, 0.96, 0.15);
       guideRing.rotation.y = Math.PI * 0.5;
       this.chuteGroup.add(guideRing);
     }
@@ -3319,10 +3588,13 @@ export class WingsuitFlyer {
       else if (hasRunStride) trickPose = 'run';
     }
 
-    // BASE Jumpsuit toggle: hide wingsuit arm-wing & tail-wing membranes in BASE Trick Mode
-    if (this.leftArmWing.wingFabric) this.leftArmWing.wingFabric.visible = !isBaseMode;
-    if (this.rightArmWing.wingFabric) this.rightArmWing.wingFabric.visible = !isBaseMode;
-    this.tailWing.visible = !isBaseMode;
+    // BASE Jumpsuit toggle: hide legacy rigid wingsuit meshes permanently once rigged humanAthlete is loaded!
+    const hasHuman = Boolean(this.humanAthlete?.ready);
+    if (this.leftArmWing) this.leftArmWing.visible = !hasHuman;
+    if (this.rightArmWing) this.rightArmWing.visible = !hasHuman;
+    if (this.leftArmWing.wingFabric) this.leftArmWing.wingFabric.visible = !hasHuman && !isBaseMode;
+    if (this.rightArmWing.wingFabric) this.rightArmWing.wingFabric.visible = !hasHuman && !isBaseMode;
+    this.tailWing.visible = !hasHuman && !isBaseMode;
     if (this.goproRig.left.wingFlap) this.goproRig.left.wingFlap.visible = !isBaseMode;
     if (this.goproRig.right.wingFlap) this.goproRig.right.wingFlap.visible = !isBaseMode;
     if (this.pcPouch) this.pcPouch.visible = !physics.chuteOpen;
@@ -3673,31 +3945,10 @@ export class WingsuitFlyer {
       }
     }
 
-    // Drive real 67-bone anatomically sculpted HumanAthlete skeleton & 150 MPH cloth-flutter shader!
+    // Drive real 67-bone anatomically sculpted HumanAthlete skeleton, cloth flutter & live bone-skinned wings!
     if (this.humanAthlete && this.humanAthlete.ready) {
       this.humanAthlete.update(dt, physics, timeSec, { isFirstPerson });
-      // Tailor quilted wingsuit membranes snugly to the real human wingspan & collapse sleekly under canopy!
-      const wOpen = THREE.MathUtils.clamp(physics.wingOpenT ?? 1, 0, 1);
-      const canopyCollapse = 1.0 - uprightT * 0.78;
-      const wingSx = THREE.MathUtils.lerp(0.52, 0.68, wOpen) * canopyCollapse;
-      const wingSy = THREE.MathUtils.lerp(0.32, 0.92, wOpen);
-      const wingSz = THREE.MathUtils.lerp(0.16, 0.88, wOpen);
-      if (this.leftArmWing?.wingFabric && !isBaseMode) {
-        this.leftArmWing.position.set(-0.18, 0.01, -0.34);
-        this.leftArmWing.wingFabric.scale.set(wingSx, wingSy, wingSz);
-      }
-      if (this.rightArmWing?.wingFabric && !isBaseMode) {
-        this.rightArmWing.position.set(0.18, 0.01, -0.34);
-        this.rightArmWing.wingFabric.scale.set(wingSx, wingSy, wingSz);
-      }
-      if (this.tailWing && !isBaseMode) {
-        this.tailWing.position.set(0, -0.02, 0.06);
-        this.tailWing.scale.set(
-          THREE.MathUtils.lerp(0.34, 0.72, wOpen) * canopyCollapse,
-          THREE.MathUtils.lerp(0.45, 0.95, wOpen),
-          0.86
-        );
-      }
+      this._updateDynamicWingsuitMembranes(physics, timeSec, isBaseMode, uprightT);
     }
 
     // AUTHENTIC 3-STAGE BASE PARACHUTE DEPLOYMENT (Pilot Chute -> 9-ft Bridle -> 9-Cell Ram-Air Bloom!)
@@ -3708,27 +3959,27 @@ export class WingsuitFlyer {
       let sy = 1.0;
       let sz = 1.0;
       if (deployT < 0.34) {
-        // Stage 1 (0.00..0.34): Pilot chute pitches out & 9-ft bridle extracts while canopy pack stays compact (~0.12)
+        // Stage 1 (0.00..0.34): Pilot chute pitches out & 9-ft bridle extracts narrow vertical canopy pack
         const s1 = deployT / 0.34;
-        const packEase = THREE.MathUtils.smoothstep(s1, 0.55, 1.0);
-        sx = THREE.MathUtils.lerp(0.12, 0.22, packEase);
-        sy = THREE.MathUtils.lerp(0.12, 0.25, packEase);
-        sz = THREE.MathUtils.lerp(0.12, 0.24, packEase);
-      } else if (deployT < 0.68) {
-        // Stage 2 (0.34..0.68): Line Stretch & Snatch — suspension lines pull taut upward (scale.y: 0.25 -> 1.0)
-        const s2 = (deployT - 0.34) / 0.34;
+        const packEase = THREE.MathUtils.smoothstep(s1, 0.45, 1.0);
+        sx = THREE.MathUtils.lerp(0.08, 0.14, packEase);
+        sy = THREE.MathUtils.lerp(0.14, 0.36, packEase);
+        sz = THREE.MathUtils.lerp(0.10, 0.22, packEase);
+      } else if (deployT < 0.66) {
+        // Stage 2 (0.34..0.66): Line Stretch & Narrow Bundle Snatch — vertical lines pull taut BEFORE horizontal bloom!
+        const s2 = (deployT - 0.34) / 0.32;
         const s2Ease = THREE.MathUtils.smoothstep(s2, 0, 1);
-        sx = 0.22;
-        sy = THREE.MathUtils.lerp(0.25, 1.0, s2Ease);
-        sz = THREE.MathUtils.lerp(0.24, 0.72, s2Ease);
+        sx = THREE.MathUtils.lerp(0.14, 0.19, s2Ease);
+        sy = THREE.MathUtils.lerp(0.36, 1.0, s2Ease);
+        sz = THREE.MathUtils.lerp(0.22, 0.46, s2Ease);
       } else {
-        // Stage 3 (0.68..1.00): 9-Cell Ram-Air Pressurization Bloom (scale.x: 0.22 -> 1.06 -> 1.0 crisp inflation pop!)
-        const s3 = (deployT - 0.68) / 0.32;
+        // Stage 3 (0.66..1.00): 9-Cell Ram-Air Pressurization Bloom (scale.x: 0.19 -> 1.06 -> 1.0 crisp inflation pop!)
+        const s3 = (deployT - 0.66) / 0.34;
         const bloomEase = THREE.MathUtils.smoothstep(s3, 0, 0.76);
-        const popBump = s3 > 0.42 ? Math.sin(((s3 - 0.42) / 0.58) * Math.PI) * 0.075 : 0;
-        sx = THREE.MathUtils.lerp(0.22, 1.0, bloomEase) + popBump;
-        sy = 1.0 + popBump * 0.14;
-        sz = THREE.MathUtils.lerp(0.72, 1.0, THREE.MathUtils.smoothstep(s3, 0, 0.68)) + popBump * 0.40;
+        const popBump = s3 > 0.42 ? Math.sin(((s3 - 0.42) / 0.58) * Math.PI) * 0.068 : 0;
+        sx = THREE.MathUtils.lerp(0.19, 1.0, bloomEase) + popBump;
+        sy = 1.0 + popBump * 0.12;
+        sz = THREE.MathUtils.lerp(0.46, 1.0, THREE.MathUtils.smoothstep(s3, 0, 0.68)) + popBump * 0.34;
       }
       this.chuteGroup.scale.set(sx, sy, sz);
 
@@ -3758,10 +4009,16 @@ export class WingsuitFlyer {
       this.goproRig.right.rotation.z = -(physics.roll || 0) * 0.16;
     }
 
-    // Update world matrices once, then sync 42" Pilot Chute + 9-ft Bridle, canopy steering toggles/lines, OR wingtip contrails
+    // Update world matrices once, then sync 42" Pilot Chute + 9-ft Bridle, canopy steering toggles/lines, AND wingtip contrails
+    // Directly anchored to the real HumanAthlete LeftHand & RightHand bones (ZERO floating toggles or detached contrails!)
     this.root.updateMatrixWorld(true);
-    this.leftTipAnchor.getWorldPosition(this._tmpTipL);
-    this.rightTipAnchor.getWorldPosition(this._tmpTipR);
+    if (this.humanAthlete?.ready && this.humanAthlete.bones.LeftHand && this.humanAthlete.bones.RightHand) {
+      this.humanAthlete.bones.LeftHand.getWorldPosition(this._tmpTipL);
+      this.humanAthlete.bones.RightHand.getWorldPosition(this._tmpTipR);
+    } else {
+      this.leftTipAnchor.getWorldPosition(this._tmpTipL);
+      this.rightTipAnchor.getWorldPosition(this._tmpTipR);
+    }
     this._tmpRight.set(1, 0, 0).applyQuaternion(this.root.quaternion).normalize();
     this._tmpUp.set(0, 1, 0).applyQuaternion(this.root.quaternion).normalize();
 
