@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { APP_VERSION } from './version.js';
 
 /**
  * IMPOSSIBLE®: WINGSUIT — BASE JUMP / ROPE SWING TRICK ARENA
@@ -2600,7 +2601,7 @@ export class BaseTrickMode {
     logo.className = 'bt-logo';
     const modeTag = document.createElement('span');
     modeTag.className = 'bt-mode-tag';
-    modeTag.textContent = 'BASE TRICK ARENA';
+    modeTag.textContent = `BASE TRICK ARENA · ${APP_VERSION}`;
     brand.append(logo, modeTag);
 
     const scoreRow = document.createElement('div');

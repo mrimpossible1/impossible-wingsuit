@@ -19,6 +19,12 @@ import { formatTime, renderMedalPostcard } from './postcard.js';
 import { CinematicFX } from './fxOverlay.js';
 import { initWorldMap } from './worldMap.js';
 import { BaseTrickMode } from './baseTrickMode.js';
+import { APP_VERSION } from './version.js';
+
+document.title = `IMPOSSIBLE®: WINGSUIT ${APP_VERSION}`;
+document.querySelectorAll('[data-app-version]').forEach((el) => {
+  el.textContent = APP_VERSION;
+});
 
 // Load official IMPOSSIBLE® white horizontal split logo for WebGL textures & X Postcard
 const logoImg = new Image();
@@ -1692,7 +1698,9 @@ requestAnimationFrame(animate);
 
 // Deterministic test/capture hook for Playwright Adversarial Gauntlet & FPS audit
 window.__WINGSUIT__ = {
+  version: APP_VERSION,
   getState: () => ({
+    version: APP_VERSION,
     state,
     course: currentCourseId,
     fps: currentFps,
