@@ -1,0 +1,4 @@
+node_modules/
+gauntlet/
+.DS_Store
+*.log

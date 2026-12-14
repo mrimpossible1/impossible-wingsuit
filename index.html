@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>IMPOSSIBLE®: WINGSUIT — Proximity Flight Time-Trial</title>
+  <meta name="description" content="30-second 3D wingsuit proximity flying time-trial across Lauterbrunnen, Moab, Yosemite, and Tianmen Mountain. Push Your Limits™." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=League+Gothic&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- 1st-Person GoPro Helmet FPV Visor Rim -->
+    <div id="gopro-visor" class="hidden" aria-hidden="true">
+      <div class="visor-rim"></div>
+      <div class="visor-rec"><span class="rec-dot"></span>REC · 4K 60 · FPV PILOT</div>
+    </div>
+
+    <!-- JohnnyFPV Acro Chase Drone OSD Overlay -->
+    <div id="fpv-osd" class="hidden" aria-hidden="true">
+      <div class="fpv-bracket tl"></div>
+      <div class="fpv-bracket tr"></div>
+      <div class="fpv-bracket bl"></div>
+      <div class="fpv-bracket br"></div>
+      <div class="fpv-crosshair"></div>
+      <div class="fpv-horizon" id="fpv-horizon"><span></span><span></span></div>
+      <div class="fpv-tag"><span class="rec-dot"></span>FPV ACRO CHASE · 6S 24.8V · 120° WIDE</div>
+    </div>
+
+    <!-- Proximity / Boost Vignette -->
+    <div id="prox-vignette" aria-hidden="true"></div>
+
+    <!-- Top HUD -->
+    <header id="hud-top">
+      <div class="hud-left">
+        <div class="brand-lockup">
+          <img src="./brand/impossible-logo-white.png" alt="IMPOSSIBLE®" class="brand-logo" />
+          <span class="brand-sub">WINGSUIT</span>
+        </div>
+        <nav id="course-switcher" aria-label="Drop Zones">
+          <button class="course-pill active" data-course="lauterbrunnen"><span class="pill-key">1</span>LAUTERBRUNNEN</button>
+          <button class="course-pill" data-course="moab"><span class="pill-key">2</span>MOAB</button>
+          <button class="course-pill" data-course="yosemite"><span class="pill-key">3</span>YOSEMITE</button>
+          <button class="course-pill" data-course="tianmen"><span class="pill-key">4</span>TIANMEN</button>
+          <button class="course-pill" data-course="newriver"><span class="pill-key">5</span>WV BRIDGE</button>
+          <button class="course-pill" data-course="twinfalls"><span class="pill-key">6</span>TWIN FALLS</button>
+          <button class="course-pill" data-course="wadirum"><span class="pill-key">7</span>WADI RUM</button>
+          <button class="course-pill" data-course="dubai"><span class="pill-key">8</span>BURJ KHALIFA</button>
+          <button class="course-pill" data-course="kjerag"><span class="pill-key">9</span>KJERAGBOLTEN</button>
+          <button class="course-pill" data-course="rio"><span class="pill-key">0</span>RIO DE JANEIRO</button>
+          <button class="course-pill" data-course="tablemountain"><span class="pill-key">-</span>TABLE MTN</button>
+          <button class="course-pill" data-course="panama"><span class="pill-key">=</span>PANAMA</button>
+        </nav>
+      </div>
+
+      <div class="hud-center">
+        <div class="telemetry-bar">
+          <div class="tele-cell"><span class="tele-label">TIME</span><span id="hud-time" class="tele-val mono">0:00.00</span></div>
+          <div class="tele-sep"></div>
+          <div class="tele-cell"><span class="tele-label">RINGS</span><span id="hud-rings" class="tele-val mono">0/8</span></div>
+          <div class="tele-sep"></div>
+          <div class="tele-cell"><span class="tele-label">PROX</span><span id="hud-prox" class="tele-val mono accent">1.0x</span></div>
+          <div class="tele-sep"></div>
+          <div class="tele-cell"><span class="tele-label">GOLD</span><span id="hud-gold" class="tele-val mono gold">0:24.00</span></div>
+        </div>
+        <div id="hud-cue" class="ring-cue">→ RING 1 · 120M · DIVE STRAIGHT</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-cam" class="hud-btn fpv-btn" title="Cycle Camera Mode [C]: FPV Drone / FPV Pilot / 3P Chase"><span class="btn-key">C</span><span id="cam-label">FPV DRONE</span></button>
+        <button id="btn-photo" class="hud-btn" title="Photo Freeze Mode [P]"><span class="btn-key">P</span>PHOTO</button>
+        <button id="btn-restart" class="hud-btn" title="Instant Restart [R]"><span class="btn-key">R</span>RESTART</button>
+        <button id="btn-mute" class="hud-btn" title="Toggle Audio [M]"><span class="btn-key">M</span><span id="mute-label">SFX ON</span></button>
+        <button id="btn-touch-toggle" class="hud-btn" title="Toggle On-Screen Touch Controls">TOUCH</button>
+        <button id="btn-fs" class="hud-btn" title="Fullscreen">FS</button>
+      </div>
+    </header>
+
+    <!-- Live Proximity, Combo Streak & Event Callouts -->
+    <div id="callout-stack" aria-live="polite">
+      <div id="prox-banner" class="prox-banner hidden">PROXIMITY <span id="prox-banner-val">2.5x!</span></div>
+      <div id="streak-banner" class="streak-banner hidden">
+        <div class="streak-row">
+          <span class="streak-label">PROX STREAK</span>
+          <span id="streak-val" class="streak-val">x2</span>
+          <span id="streak-pts" class="streak-pts">+1,000</span>
+        </div>
+        <div class="streak-track"><div id="streak-fill" class="streak-fill"></div></div>
+      </div>
+      <div id="event-toast" class="event-toast hidden">RING 1 · +100%</div>
+      <div id="ghost-delta" class="ghost-delta hidden">GHOST -0.42s</div>
+    </div>
+
+    <!-- Cliff-Edge Freefall Stabilization Prompt: Press [SPACE] to Open Wings! -->
+    <div id="open-wings-prompt" class="open-wings-prompt hidden" aria-live="assertive">
+      <div class="owp-kicker">CLIFF EXIT FREEFALL · STABILIZE</div>
+      <div class="owp-title">PRESS <span class="owp-key">SPACE</span> TO OPEN WINGS!</div>
+      <div class="owp-bar">
+        <div class="owp-sweet"></div>
+        <div id="open-wings-cursor" class="owp-cursor"></div>
+      </div>
+      <div class="owp-sub">HIT THE ROYAL BLUE ZONE FOR <strong>PERFECT EXIT +12 MPH</strong></div>
+    </div>
+
+    <!-- Interactive Replay Mode Bar -->
+    <div id="replay-bar" class="replay-bar hidden">
+      <div class="replay-pill"><span class="rec-dot"></span>LIVE REPLAY · <span id="replay-time" class="mono">0:00.00</span></div>
+      <button id="btn-replay-angle" class="hud-btn fpv-btn"><span class="btn-key">C</span><span id="replay-angle-label">ORBIT DRONE</span></button>
+      <button id="btn-replay-photo" class="hud-btn"><span class="btn-key">P</span>FREEZE / SNAP</button>
+      <button id="btn-replay-exit" class="hud-btn">EXIT REPLAY</button>
+    </div>
+
+    <!-- Photo Freeze Mode Banner -->
+    <div id="photo-bar" class="replay-bar hidden">
+      <div class="replay-pill"><span class="rec-dot"></span>PHOTO MODE · DRAG TO ORBIT · PRESS P TO RESUME</div>
+      <button id="btn-photo-snap" class="hud-btn fpv-btn">SAVE 1280×720 SNAPSHOT PNG</button>
+      <button id="btn-photo-resume" class="hud-btn"><span class="btn-key">P</span>RESUME</button>
+    </div>
+
+    <!-- Mobile Touch Flight Controls (Auto-shown on touchscreens or toggled via TOUCH button) -->
+    <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch Flight Controls">
+      <div id="touch-stick-zone" class="touch-stick-zone">
+        <div class="touch-stick-base">
+          <div class="touch-stick-ring"></div>
+          <div class="touch-stick-crosshair" aria-hidden="true"></div>
+          <div id="touch-stick-knob" class="touch-stick-knob"></div>
+        </div>
+        <div class="touch-stick-lbl">STEER / DIVE / FLARE</div>
+      </div>
+      <div class="touch-actions">
+        <div class="touch-mini-row">
+          <button id="touch-cam" type="button" class="touch-mini" aria-label="Switch Camera POV">FPV</button>
+          <button id="touch-restart" type="button" class="touch-mini" aria-label="Instant Restart">R</button>
+        </div>
+        <div class="touch-primary-row">
+          <button id="touch-boost" type="button" class="touch-btn boost"><strong>TUCK</strong><span>BOOST</span></button>
+          <button id="touch-flare" type="button" class="touch-btn flare"><strong>FLARE</strong><span>CHUTE</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Telemetry -->
+    <footer id="hud-bottom">
+      <div class="gauge-block">
+        <div class="gauge-row">
+          <span class="gauge-val mono" id="hud-speed">124</span>
+          <span class="gauge-unit">MPH</span>
+        </div>
+        <div class="gauge-bar-track"><div id="speed-bar" class="gauge-bar-fill"></div></div>
+        <div class="gauge-sub" id="hud-speed-sub">SHIFT · TUCK-DIVE BOOST</div>
+      </div>
+
+      <div class="controls-hint" id="controls-hint">
+        <span><b>W/S</b> DIVE / FLARE</span>
+        <span><b>A/D</b> BANK / CARVE</span>
+        <span><b>SHIFT</b> TUCK BOOST</span>
+        <span><b>SPACE</b> FLARE / CHUTE</span>
+        <span><b>C</b> FPV</span>
+        <span><b>P</b> PHOTO</span>
+        <span><b>R</b> RESTART</span>
+      </div>
+
+      <div class="gauge-block right">
+        <div class="gauge-row">
+          <span class="gauge-val mono" id="hud-alt">410</span>
+          <span class="gauge-unit">M ALT</span>
+        </div>
+        <div class="gauge-bar-track"><div id="alt-bar" class="gauge-bar-fill alt"></div></div>
+        <div class="gauge-sub" id="hud-clearance">CLEARANCE 48M</div>
+      </div>
+    </footer>
+
+    <!-- Countdown Overlay -->
+    <div id="countdown-overlay" class="hidden">
+      <div id="countdown-num" class="countdown-num">3</div>
+      <div id="countdown-sub" class="countdown-sub">CLIFF EXIT · LAUTERBRUNNEN, SWITZERLAND</div>
+    </div>
+
+    <!-- Title / Drop Zone Launch Overlay -->
+    <section id="title-overlay" class="overlay-screen">
+      <div class="title-card">
+        <div class="title-eyebrow">OFFICIAL PROXIMITY FLIGHT TIME-TRIAL</div>
+        <div class="title-brand-row">
+          <img src="./brand/impossible-logo-white.png" alt="IMPOSSIBLE®" class="title-logo" />
+        </div>
+        <h1 class="title-headline">WINGSUIT</h1>
+        <p class="title-desc">Thread sheer alpine gorges, waterfalls, steel bridges &amp; supertalls at 160 MPH. Chain <b>PROX STREAKS</b>, steer your <b>IMPOSSIBLE®</b> canopy onto the <b>BULLSEYE</b>, and beat the Gold clock.</p>
+
+        <div id="challenge-banner" class="challenge-banner hidden">
+          <span class="challenge-dot"></span>
+          <span id="challenge-text">GHOST CHALLENGE LOADED · BEAT 0:23.40 ON LAUTERBRUNNEN</span>
+        </div>
+
+        <div class="dropzone-grid" id="title-courses">
+          <button class="dz-card active" data-course="lauterbrunnen">
+            <span class="dz-num">01</span>
+            <span class="dz-name">LAUTERBRUNNEN</span>
+            <span class="dz-loc">SWITZERLAND · STAUBBACH GORGE</span>
+          </button>
+          <button class="dz-card" data-course="moab">
+            <span class="dz-num">02</span>
+            <span class="dz-name">MOAB</span>
+            <span class="dz-loc">UTAH · CRIMSON ARCH CANYON</span>
+          </button>
+          <button class="dz-card" data-course="yosemite">
+            <span class="dz-num">03</span>
+            <span class="dz-name">YOSEMITE</span>
+            <span class="dz-loc">CALIFORNIA · EL CAPITAN WALL</span>
+          </button>
+          <button class="dz-card" data-course="tianmen">
+            <span class="dz-num">04</span>
+            <span class="dz-name">TIANMEN</span>
+            <span class="dz-loc">CHINA · HEAVEN'S GATE ARCH</span>
+          </button>
+          <button class="dz-card" data-course="newriver">
+            <span class="dz-num">05</span>
+            <span class="dz-name">NEW RIVER</span>
+            <span class="dz-loc">WEST VIRGINIA · BRIDGE DAY</span>
+          </button>
+          <button class="dz-card" data-course="twinfalls">
+            <span class="dz-num">06</span>
+            <span class="dz-name">TWIN FALLS</span>
+            <span class="dz-loc">IDAHO · PERRINE BRIDGE</span>
+          </button>
+          <button class="dz-card" data-course="wadirum">
+            <span class="dz-num">07</span>
+            <span class="dz-name">WADI RUM</span>
+            <span class="dz-loc">JORDAN · BURDAH ROCK BRIDGE</span>
+          </button>
+          <button class="dz-card" data-course="dubai">
+            <span class="dz-num">08</span>
+            <span class="dz-name">BURJ KHALIFA</span>
+            <span class="dz-loc">DUBAI · NEON SUPERTALL CANYON</span>
+          </button>
+          <button class="dz-card" data-course="kjerag">
+            <span class="dz-num">09</span>
+            <span class="dz-name">KJERAGBOLTEN</span>
+            <span class="dz-loc">NORWAY · LYSEFJORD CHASM</span>
+          </button>
+          <button class="dz-card" data-course="rio">
+            <span class="dz-num">10</span>
+            <span class="dz-name">RIO DE JANEIRO</span>
+            <span class="dz-loc">BRAZIL · SUGARLOAF BAY</span>
+          </button>
+          <button class="dz-card" data-course="tablemountain">
+            <span class="dz-num">11</span>
+            <span class="dz-name">TABLE MOUNTAIN</span>
+            <span class="dz-loc">SOUTH AFRICA · TWELVE APOSTLES</span>
+          </button>
+          <button class="dz-card" data-course="panama">
+            <span class="dz-num">12</span>
+            <span class="dz-name">PANAMA CITY</span>
+            <span class="dz-loc">PANAMA · HELICOPTERS &amp; TOWERS</span>
+          </button>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-jump" class="btn-primary">JUMP NOW <span class="key-chip">SPACE</span></button>
+          <button id="btn-title-cam" class="btn-secondary">POV [C]: <span id="title-cam-val">FPV DRONE CHASE</span></button>
+        </div>
+
+        <div class="title-footer">PUSH YOUR LIMITS™ · DO SOMETHING IMPOSSIBLE®</div>
+      </div>
+    </section>
+
+    <!-- Crash Quick Overlay -->
+    <section id="crash-overlay" class="overlay-screen hidden">
+      <div class="crash-card">
+        <div class="crash-tag">CLIFF IMPACT</div>
+        <h2 class="crash-title" id="crash-reason">TOO CLOSE TO THE WALL</h2>
+        <p class="crash-sub">Press <b>R</b> or <b>SPACE</b> for instant &lt;0.1s cliff-edge reset.</p>
+        <button id="btn-crash-retry" class="btn-primary">INSTANT RETRY <span class="key-chip">R</span></button>
+      </div>
+    </section>
+
+    <!-- Finish / Viral Medal Postcard Overlay -->
+    <section id="finish-overlay" class="overlay-screen hidden">
+      <div class="finish-card">
+        <div class="finish-left">
+          <div class="finish-brand">
+            <img src="./brand/impossible-logo-white.png" alt="IMPOSSIBLE®" class="finish-logo" />
+            <span class="finish-course-tag" id="fin-course">LAUTERBRUNNEN, SWITZERLAND</span>
+          </div>
+
+          <div class="medal-row">
+            <div id="fin-medal-badge" class="medal-badge gold">GOLD MEDAL</div>
+            <div id="fin-bullseye-badge" class="bullseye-badge hidden">◎ BULLSEYE -0.75s</div>
+            <div id="fin-pb-badge" class="pb-badge hidden">NEW PERSONAL BEST</div>
+          </div>
+
+          <div class="finish-time" id="fin-time">0:22.84</div>
+          <div class="finish-ghost-result hidden" id="fin-ghost-result">BEAT GHOST BY -0.62s</div>
+
+          <div class="finish-stats">
+            <div class="fstat"><span class="fstat-lbl">RINGS</span><span class="fstat-val" id="fin-rings">8/8</span></div>
+            <div class="fstat"><span class="fstat-lbl">TOP SPEED</span><span class="fstat-val" id="fin-speed">158 MPH</span></div>
+            <div class="fstat"><span class="fstat-lbl">PROX / STREAK</span><span class="fstat-val accent" id="fin-prox">2.8x · x3</span></div>
+            <div class="fstat"><span class="fstat-lbl">LANDING</span><span class="fstat-val" id="fin-landing">6M ◎</span></div>
+          </div>
+
+          <div class="finish-actions">
+            <button id="btn-watch-replay" class="btn-primary">▶ WATCH FLIGHT REPLAY</button>
+            <div class="finish-actions secondary">
+              <button id="btn-share-ghost" class="btn-secondary">COPY GHOST URL</button>
+              <button id="btn-download-card" class="btn-secondary">DOWNLOAD X POSTCARD</button>
+            </div>
+          </div>
+          <div class="finish-actions secondary">
+            <button id="btn-fly-again" class="btn-ghost">FLY AGAIN <span class="key-chip">R</span></button>
+            <button id="btn-next-course" class="btn-ghost">NEXT DROP ZONE →</button>
+          </div>
+          <div id="share-toast" class="share-toast hidden">GHOST CHALLENGE LINK COPIED TO CLIPBOARD!</div>
+        </div>
+
+        <div class="finish-right">
+          <div class="postcard-label">X / TWITTER SHARE POSTCARD PREVIEW · SCORE <span id="fin-score">14,820</span></div>
+          <img id="postcard-preview" alt="IMPOSSIBLE® Wingsuit Medal Postcard" class="postcard-img" />
+        </div>
+      </div>
+    </section>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
